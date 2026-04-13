@@ -1,0 +1,44 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ── Utilitaire : l'utilisateur est connecté et accède à ses propres données
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+
+    // ── Profil utilisateur ────────────────────────────────────────────────────
+    match /users/{userId} {
+      allow read, update: if isOwner(userId);
+      allow create: if request.auth != null && request.auth.uid == userId;
+      allow delete: if false; // on ne supprime jamais un profil
+
+      // ── Trades ──────────────────────────────────────────────────────────────
+      match /trades/{tradeId} {
+        allow read, write: if isOwner(userId);
+      }
+
+      // ── Stratégies ──────────────────────────────────────────────────────────
+      match /strategy/{strategyId} {
+        allow read, write: if isOwner(userId);
+      }
+
+      // ── Statistiques ────────────────────────────────────────────────────────
+      match /stats/{period} {
+        allow read, write: if isOwner(userId);
+      }
+    }
+
+    // ── Données de marché (lecture publique, écriture backend uniquement) ─────
+    match /markets/{symbol} {
+      allow read: if request.auth != null;
+      allow write: if false; // écriture réservée au backend Node.js
+    }
+
+    // ── Tout le reste est interdit ────────────────────────────────────────────
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
